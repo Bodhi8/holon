@@ -11,6 +11,16 @@ license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{ name = "Brian James Curry" }]
 dependencies = ["PyYAML>=6"]
+keywords = ["second brain", "obsidian", "memory", "agents", "mcp", "knowledge graph"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/Bodhi8/holon"
+Changelog = "https://github.com/Bodhi8/holon/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.2"]

@@ -1,5 +1,7 @@
 # Holon
 
+[![tests](https://github.com/Bodhi8/holon/actions/workflows/tests.yml/badge.svg)](https://github.com/Bodhi8/holon/actions/workflows/tests.yml)
+
 **A Multidimensional Cognitive System.**
 
 Holon turns a folder of Markdown notes (an Obsidian vault works as is) into a second brain made of cells. Each cell holds its own notes, its own graph of memory units, its own agent instructions and its own rules for reorganizing. A question wakes only the cells it reaches. The brain then learns: it reorganizes its structure and tunes its own learning rules, and it keeps a change only when a test, sealed in a hash-chained log before the change, shows the change helped.
@@ -60,7 +62,7 @@ Nothing runs unless you call it.
 
 ## Use it from Claude
 
-**Claude Desktop or Claude Code:** run `holon --vault <vault> setup-claude` and add the entry it prints to the config (Claude Desktop: Settings, Desktop app, Extensions, Edit config). On Windows, `scripts\install-windows.bat` installs Holon and prints the entry for you.
+**Claude Desktop or Claude Code:** run `holon --vault <vault> setup-claude` and add the entry it prints to the config (Claude Desktop: Settings, Desktop app, Extensions, Edit config). On Windows, `scripts\install-windows.bat <vault>` installs Holon and prints the entry for you.
 
 Tools: `holon_ask`, `holon_accept`, `holon_miss`, `holon_learn`, `holon_consolidate`, `holon_status`. The model in the chat acts as each woken cell's sub-brain, following that cell's `agent.md`.
 
