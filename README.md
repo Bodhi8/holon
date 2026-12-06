@@ -22,6 +22,10 @@ git clone https://github.com/Bodhi8/holon && cd holon
 pip install -e ".[mcp]"
 ```
 
+## Windows, in one step
+
+Clone this repo and the vault into `Documents\GitHub` (GitHub Desktop does this by default), then double-click `scripts\install-windows.bat`. It installs Holon for your user and adds it to Claude Desktop's MCP servers, backing up the old config first.
+
 ## Use
 
 ```bash
