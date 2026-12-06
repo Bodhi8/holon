@@ -70,15 +70,55 @@ def window(brain: Brain) -> list[dict]:
 
 
 # ---------------------------------------------------------------------- proposing
-def propose(brain: Brain, limit_per_op: int = 8) -> list[Proposal]:
+def propose(brain: Brain, limit_per_op: int = 8, missed: list[str] | None = None) -> list[Proposal]:
     rows = window(brain)
     out: list[Proposal] = []
+    out += _tune(brain, rows, missed or [])
     out += _strengthen(brain, rows)
     out += _decay(brain, rows)
     out += _merge(brain)[:limit_per_op]
     out += _migrate(brain)[:limit_per_op]
     out += _divide(brain, rows)
     out += _refresh(brain)
+    return out
+
+
+# The learning rules themselves are open to graded change: the system tunes how it learns.
+TUNABLE = {  # setting: (step, low, high)
+    "damping": (0.1, 0.0, 0.8),
+    "index_weight": (0.1, 0.0, 1.0),
+    "budget": (1, 2, 8),
+    "per_cell": (1, 2, 8),
+}
+
+
+def _tune(brain: Brain, rows: list[dict], missed: list[str]) -> list[Proposal]:
+    out = []
+    for key, (step, lo, hi) in TUNABLE.items():
+        cur = brain.settings[key]
+        for new in (cur - step, cur + step):
+            new = round(new, 3) if isinstance(step, float) else int(new)
+            if lo <= new <= hi:
+                out.append(Proposal("tune", "*", {"scope": "brain", "key": key, "value": new, "was": cur},
+                                    f"try {key} {cur} -> {new}"))
+    # a cell holding units the brain failed to find may be waking too rarely
+    owners = Counter(brain.owner(u) for u in missed)
+    for cid, n in owners.most_common(6):
+        if cid and brain.cells[cid].threshold > 0.1:
+            t = round(brain.cells[cid].threshold - 0.05, 3)
+            out.append(Proposal("tune", cid, {"scope": "cell", "key": "threshold", "value": t,
+                                              "was": brain.cells[cid].threshold},
+                                f"{n} missed unit(s) live here: wake more easily"))
+    # a cell woken often that rarely contributes may be waking too easily
+    if len(rows) >= 5:
+        woke = Counter(c for r in rows for c in r.get("woken", []))
+        helped = Counter(c for r in rows for c in _contributors(r))
+        for cid, n in woke.items():
+            if cid in brain.cells and n >= 0.6 * len(rows) and helped[cid] <= 0.2 * n:
+                t = round(min(0.95, brain.cells[cid].threshold + 0.05), 3)
+                out.append(Proposal("tune", cid, {"scope": "cell", "key": "threshold", "value": t,
+                                                  "was": brain.cells[cid].threshold},
+                                    f"woke in {n} of {len(rows)} queries but helped in {helped[cid]}"))
     return out
 
 
@@ -220,7 +260,7 @@ def _refresh(brain: Brain) -> list[Proposal]:
 
 # ---------------------------------------------------------------------- applying
 def apply(p: Proposal, hdir: Path) -> None:
-    d = cell_dir(hdir, p.cell)
+    d = cell_dir(hdir, p.cell) if p.cell != "*" else hdir
     if p.op in ("strengthen", "decay"):
         meta, body = read_meta(d)
         nb = dict(meta.get("neighbours", {}) or {})
@@ -274,6 +314,16 @@ def apply(p: Proposal, hdir: Path) -> None:
         mech = d / "mechanics.yaml"
         if mech.exists():
             (cd / "mechanics.yaml").write_text(mech.read_text())
+    elif p.op == "tune":
+        if p.params["scope"] == "brain":
+            sp = hdir / "holon.yaml"
+            settings = yaml.safe_load(sp.read_text()) or {}
+            settings[p.params["key"]] = p.params["value"]
+            sp.write_text(yaml.safe_dump(settings, sort_keys=False))
+        else:
+            meta, body = read_meta(d)
+            meta[p.params["key"]] = p.params["value"]
+            write_meta(d, meta, body)
     elif p.op == "refresh":
         meta, body = read_meta(d)
         meta["keywords"] = p.params["keywords"]

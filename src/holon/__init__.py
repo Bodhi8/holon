@@ -10,4 +10,4 @@ from .grade import consolidate, evaluate
 from .importer import build
 
 __all__ = ["Brain", "ask", "build", "consolidate", "evaluate"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

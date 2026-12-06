@@ -140,10 +140,28 @@ def build(vault: str | Path, plan: dict | None = None, force: bool = False) -> P
         (d / "graph.json").write_text(json.dumps({"hidden": {}, "moved_in": [], "moved_out": [], "edges": {}},
                                                  indent=1) + "\n")
 
+    ensure_catch_all(hdir)
     questions = seed_standing(units.values(), plan.get("standing", {}) or {})
     (hdir / "standing.yaml").write_text(yaml.safe_dump(questions, sort_keys=False, allow_unicode=True, width=1000))
     (hdir / ".gitignore").write_text("last.json\n")
     return hdir
+
+
+def ensure_catch_all(hdir: Path) -> None:
+    """Make sure an 'unfiled' cell exists to hold notes no other cell claims."""
+    cells = hdir / "cells"
+    for d in cells.iterdir() if cells.exists() else []:
+        if (d / "cell.md").exists() and "catch_all: true" in (d / "cell.md").read_text():
+            return
+    d = cells / "unfiled"
+    d.mkdir(parents=True, exist_ok=True)
+    write_meta(d, {"name": "Unfiled", "purpose": "Notes no other cell holds yet. Learning moves them on.",
+                   "accepts": ["new", "unfiled"], "keywords": [], "threshold": 0.35, "neighbours": {},
+                   "notes": [], "protected": [], "catch_all": True}, "")
+    (d / "agent.md").write_text(AGENT_TEMPLATE.format(name="Unfiled", purpose="Notes no other cell holds yet."))
+    (d / "mechanics.yaml").write_text(yaml.safe_dump(DEFAULT_MECHANICS, sort_keys=False))
+    (d / "graph.json").write_text(json.dumps({"hidden": {}, "moved_in": [], "moved_out": [], "edges": {}},
+                                             indent=1) + "\n")
 
 
 def _purpose(units, name: str) -> str:

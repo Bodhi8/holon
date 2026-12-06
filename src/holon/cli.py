@@ -12,8 +12,9 @@ from . import ledger
 from .activation import wake
 from .ask import ask
 from .brain import LEDGER, Brain
-from .grade import consolidate, evaluate
+from .grade import consolidate, evaluate, learn, make_probes
 from .importer import build
+from .text import tokenize
 
 
 def _vault(args) -> Path:
@@ -70,6 +71,35 @@ def cmd_accept(args):
     print(f"standing question added: {entry['q']!r} -> {len(entry['expect'])} unit(s)")
 
 
+def cmd_miss(args):
+    """The last answer missed. Name what it should have found; that becomes a standing question."""
+    b = Brain(_vault(args))
+    last = json.loads((b.hdir / "last.json").read_text())
+    q = " ".join(args.should)
+    ranked = b.index.rank(tokenize(q), k=args.top)
+    if not ranked:
+        print("nothing in the vault matches that; try other words")
+        return
+    for i, (_, uid) in enumerate(ranked, 1):
+        u = b.units[uid]
+        print(f"{i}. {u.cite()}  {' '.join(u.text.split())[:120]}")
+    pick = ranked[args.pick - 1][1]
+    entry = {"q": last["query"], "expect": [pick], "hint": b.units[pick].text[:200], "origin": "user-miss"}
+    qs = b.standing()
+    qs.append(entry)
+    (b.hdir / "standing.yaml").write_text(yaml.safe_dump(qs, sort_keys=False, allow_unicode=True, width=1000))
+    print(f"standing question added: {entry['q']!r} should find {b.units[pick].cite()} (result {args.pick} above)")
+
+
+def cmd_learn(args):
+    rep = learn(_vault(args), rounds=args.rounds, dry_run=args.dry_run, commit=args.commit)
+    s, e = rep["start"], rep["end"]
+    print(f"learned: {rep['kept']} changes kept over {rep['rounds']} round(s); "
+          f"standing recall {s['recall']:.3f} -> {e['recall']:.3f}, "
+          f"self-quiz recall {s['probe_recall']:.3f} -> {e['probe_recall']:.3f}, "
+          f"score {s['score']:.4f} -> {e['score']:.4f}" + (" (dry run)" if args.dry_run else ""))
+
+
 def cmd_consolidate(args):
     rep = consolidate(_vault(args), dry_run=args.dry_run, commit=args.commit, only=args.only)
     f = rep.get("final", rep["baseline"])
@@ -80,9 +110,9 @@ def cmd_consolidate(args):
 
 def cmd_grade(args):
     b = Brain(_vault(args))
-    g = b.settings.get("grading", {})
-    r = evaluate(_vault(args), b.hdir, g.get("k"), float(g.get("cost_weight", 0.05)))
-    print(f"{r['n']} standing questions: recall {r['recall']:.3f}, cost {r['cost']:.3f}, score {r['score']:.4f}")
+    r = evaluate(_vault(args), b.hdir, make_probes(b))
+    print(f"{r['n']} standing questions: recall {r['recall']:.3f}; {r['probes']} self-quiz probes: "
+          f"recall {r['probe_recall']:.3f}; cost {r['cost']:.3f}, score {r['score']:.4f}")
     for q in r["missed"]:
         print(f"  missed: {q}")
 
@@ -90,8 +120,8 @@ def cmd_grade(args):
 def cmd_verify(args):
     b = Brain(_vault(args))
     bad = 0
-    for cid, c in b.cells.items():
-        p = c.dir / LEDGER
+    logs = [("*", b.hdir / LEDGER)] + [(cid, c.dir / LEDGER) for cid, c in b.cells.items()]
+    for cid, p in logs:
         if p.exists():
             ok, msg = ledger.verify(p)
             print(f"{'ok ' if ok else 'BAD'} {cid}: {len(ledger.read(p))} records{'' if ok else ' - ' + msg}")
@@ -112,6 +142,12 @@ def cmd_status(args):
     for cid in b.top:
         show(cid)
     print(f"{len(b.cells)} cells, {len(b.units)} units, {len(b.standing())} standing questions")
+
+
+def cmd_setup_claude(args):
+    from .setup_claude import main as setup
+
+    setup(_vault(args))
 
 
 def cmd_mcp(args):
@@ -144,6 +180,18 @@ def main(argv=None):
     s.add_argument("results", nargs="*", type=int, help="result numbers to accept (default 1)")
     s.set_defaults(fn=cmd_accept)
 
+    s = sub.add_parser("miss", help="the last answer missed; name what it should have found")
+    s.add_argument("should", nargs="+", help="words from the note it should have found")
+    s.add_argument("--pick", type=int, default=1, help="which match is the right one (default 1)")
+    s.add_argument("--top", type=int, default=3)
+    s.set_defaults(fn=cmd_miss)
+
+    s = sub.add_parser("learn", help="consolidate round after round until nothing improves")
+    s.add_argument("--rounds", type=int, default=3)
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--commit", action="store_true", help="git commit .holon afterwards")
+    s.set_defaults(fn=cmd_learn)
+
     s = sub.add_parser("consolidate", help="propose, test and keep or roll back changes")
     s.add_argument("--dry-run", action="store_true")
     s.add_argument("--commit", action="store_true", help="git commit .holon afterwards")
@@ -156,6 +204,8 @@ def main(argv=None):
     s.set_defaults(fn=cmd_verify)
     s = sub.add_parser("status", help="list cells")
     s.set_defaults(fn=cmd_status)
+    s = sub.add_parser("setup-claude", help="print the Claude Desktop config entry for this vault")
+    s.set_defaults(fn=cmd_setup_claude)
     s = sub.add_parser("mcp", help="run the MCP server over stdio")
     s.set_defaults(fn=cmd_mcp)
 

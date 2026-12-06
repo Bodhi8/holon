@@ -67,7 +67,7 @@ def test_ledger_chain_detects_tampering(tmp_path):
 def _only(monkeypatch, proposals):
     import holon.grade as grade
 
-    monkeypatch.setattr(grade, "propose", lambda brain: proposals)
+    monkeypatch.setattr(grade, "propose", lambda brain, **kw: proposals)
 
 
 def test_harmful_change_is_rolled_back_and_logged(vault, monkeypatch):
@@ -184,3 +184,74 @@ def test_merge_never_drops_a_unique_link(tmp_path):
     build(v, PLAN)
     props = [p for p in operators.propose(Brain(v)) if p.op == "merge"]
     assert not props
+
+
+# ---------------------------------------------------------------- learning (v0.2)
+from holon.grade import learn, make_probes
+
+
+def test_probes_are_deterministic_and_mostly_answerable(vault):
+    b = Brain(vault)
+    p1, p2 = make_probes(b), make_probes(Brain(vault))
+    assert p1 == p2 and len(p1) >= 10
+    r = evaluate(vault, b.hdir, p1)
+    assert r["probe_recall"] >= 0.8
+
+
+def test_guard_refuses_a_change_that_breaks_a_standing_question(vault, monkeypatch):
+    b = Brain(vault)
+    target = next(u for u in b.cells["recipes"].units if "14 hours" in b.units[u].text)
+    other = next(u for u in b.cells["recipes"].units if "egg wash" in b.units[u].text)
+    qs = b.standing() + [{"q": "sourdough proof overnight cooler", "expect": [target], "origin": "user"}]
+    (b.hdir / "standing.yaml").write_text(yaml.safe_dump(qs))
+    _only(monkeypatch, [Proposal("merge", "recipes", {"keep": other, "hide": target}, "test")])
+    rep = consolidate(vault, log=lambda *_: None)
+    assert rep["kept"] == []
+    assert "would break" in rep["rolled_back"][0]["reason"]
+
+
+def test_tune_can_change_the_learning_rules(vault, monkeypatch):
+    hy = vault / ".holon" / "holon.yaml"
+    hy.write_text(hy.read_text().replace("budget: 4", "budget: 1").replace("index_weight: 0.7", "index_weight: 0.0"))
+    before = evaluate(vault, vault / ".holon", make_probes(Brain(vault)))
+    _only(monkeypatch, [Proposal("tune", "*", {"scope": "brain", "key": "index_weight", "value": 0.7, "was": 0.0},
+                                 "test")])
+    rep = consolidate(vault, log=lambda *_: None)
+    assert len(rep["kept"]) == 1
+    assert Brain(vault).settings["index_weight"] == 0.7
+    assert rep["final"]["score"] > before["score"]
+    assert ledger.verify(vault / ".holon" / "score.jsonl")[0]
+
+
+def test_unclaimed_notes_land_in_the_catch_all_cell(vault):
+    (vault / "Misc").mkdir()
+    (vault / "Misc" / "Oven.md").write_text("- Deck oven service is booked every March with Midwest Ovens.\n")
+    b = Brain(vault)
+    uid = next(u for u in b.units if b.units[u].path == "Misc/Oven.md")
+    assert b.owner(uid) == "unfiled"
+    assert "unfiled" in ask(b, "deck oven service midwest", log=False)["woken"]
+
+
+def test_learn_improves_or_holds_and_never_loses_a_standing_question(vault):
+    b = Brain(vault)
+    for q in ["sourdough bake temperature", "croissant butter supplier order", "rye flour from prairie mills",
+              "staff shift schedule", "payroll friday", "allergen labels", "sourdough proof cooler"]:
+        ask(b, q)
+    before = evaluate(vault, b.hdir)
+    rep = learn(vault, rounds=3, log=lambda *_: None)
+    after = evaluate(vault, b.hdir)
+    assert rep["rounds"] >= 1
+    assert rep["end"]["score"] >= rep["start"]["score"]
+    assert set(before["passed"]) <= set(after["passed"])
+    for cid, c in Brain(vault).cells.items():
+        if (c.dir / "score.jsonl").exists():
+            assert ledger.verify(c.dir / "score.jsonl")[0], cid
+
+
+def test_cli_miss_records_what_should_have_been_found(vault, capsys):
+    from holon.cli import main
+
+    main(["--vault", str(vault), "ask", "when", "is", "the", "bread", "delivered"])
+    main(["--vault", str(vault), "miss", "Delivery", "on", "Tuesdays", "and", "Fridays"])
+    last = Brain(vault).standing()[-1]
+    assert last["origin"] == "user-miss" and "Tuesdays" in last["hint"]

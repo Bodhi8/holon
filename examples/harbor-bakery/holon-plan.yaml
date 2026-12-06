@@ -1,0 +1,50 @@
+# The plan Holon uses to build this vault's cells.
+cells:
+- id: rules
+  name: Rules
+  notes:
+  - Rules.md
+  protected:
+  - Rules.md
+  threshold: 0.3
+  accepts:
+  - rule
+  - policy
+  - label
+- id: decisions
+  name: Decisions
+  notes:
+  - Decisions/*.md
+  protected:
+  - Decisions/*.md
+  accepts:
+  - decided
+  - decision
+- id: recipes
+  name: Recipes
+  notes:
+  - Recipes/*.md
+  accepts:
+  - bake
+  - dough
+  - bread
+- id: suppliers
+  name: Suppliers
+  notes:
+  - Suppliers/*.md
+  accepts:
+  - supplier
+  - delivery
+  - order
+- id: staff
+  name: Staff
+  notes:
+  - Staff/*.md
+  accepts:
+  - staff
+  - shift
+  - payroll
+standing:
+  bold_leads:
+  - Rules.md
+  - Decisions/*.md

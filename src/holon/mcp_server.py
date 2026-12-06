@@ -13,7 +13,7 @@ import yaml
 
 from .ask import ask
 from .brain import Brain
-from .grade import consolidate
+from .grade import consolidate, learn
 
 INSTRUCTIONS = (
     "Holon is the user's second brain, organized as cells. Call holon_ask when the user asks about "
@@ -56,6 +56,29 @@ def build_server(vault: Path):
                    "hint": " ".join(u.text for u in units)[:200], "origin": "user"})
         (b.hdir / "standing.yaml").write_text(yaml.safe_dump(qs, sort_keys=False, allow_unicode=True, width=1000))
         return f"added: {query!r} -> {len(units)} unit(s)"
+
+    @server.tool()
+    def holon_miss(query: str, should_find: str) -> str:
+        """The answer to query missed. should_find is a few words from the note it should have found.
+        The best match becomes the expected answer of a new standing question."""
+        from .text import tokenize
+
+        b = Brain(vault)
+        ranked = b.index.rank(tokenize(should_find), k=1)
+        if not ranked:
+            return "nothing in the vault matches those words"
+        uid = ranked[0][1]
+        qs = b.standing()
+        qs.append({"q": query, "expect": [uid], "hint": b.units[uid].text[:200], "origin": "user-miss"})
+        (b.hdir / "standing.yaml").write_text(yaml.safe_dump(qs, sort_keys=False, allow_unicode=True, width=1000))
+        return f"added: {query!r} should find {b.units[uid].cite()}"
+
+    @server.tool()
+    def holon_learn(dry_run: bool = True) -> str:
+        """Run learning rounds until nothing improves. Only when the user asks. dry_run=True writes nothing."""
+        lines: list[str] = []
+        rep = learn(vault, dry_run=dry_run, log=lines.append)
+        return "\n".join(lines[-40:] + [json.dumps({k: rep[k] for k in ("rounds", "kept", "start", "end")}, indent=1)])
 
     @server.tool()
     def holon_status() -> str:

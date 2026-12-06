@@ -40,7 +40,7 @@ DEFAULT_SETTINGS = {
     "per_cell": 4,  # results each woken cell returns
     "k": 8,  # results in the merged answer
     "index_weight": 0.7,
-    "grading": {"k": 8, "cost_weight": 0.05, "structure_weight": 0.002},  # share of a cell's seed that comes from its unit index rather than its membrane words
+    "grading": {"k": 8, "cost_weight": 0.05, "structure_weight": 0.002, "probe_weight": 0.5, "cost_norm": 4},  # share of a cell's seed that comes from its unit index rather than its membrane words
     "ignore": [".holon/**", ".obsidian/**", ".git/**", "Templates/**", ".trash/**"],
 }
 
@@ -73,6 +73,7 @@ class Cell:
     notes: list[str]
     protected: list[str]
     claim: list[str]  # explicit unit ids (used by divided child cells)
+    catch_all: bool  # holds notes no other cell claims, so nothing is unreachable
     description: str
     mechanics: dict
     graph: dict
@@ -118,6 +119,7 @@ def load_cell(d: Path, cid: str, parent: str | None) -> Cell:
         notes=list(meta.get("notes", []) or []),
         protected=list(meta.get("protected", []) or []),
         claim=list(meta.get("units", []) or []),
+        catch_all=bool(meta.get("catch_all", False)),
         description=body.strip(),
         mechanics=mech,
         graph=graph,
@@ -193,6 +195,14 @@ class Brain:
 
         for cid in self.top:
             walk(cid)
+        # notes no cell claims go to the catch-all cell, where migrate can move them on
+        catch = [c for c in self.cells.values() if c.catch_all]
+        if catch:
+            held = {u for c in self.cells.values() for u in c.units}
+            hidden = {u for c in self.cells.values() for u in c.graph["hidden"]}
+            moved = {u for c in self.cells.values() for u in c.graph["moved_out"]}
+            orphans = set(self.units) - held - hidden - moved
+            catch[0].units = sorted(set(catch[0].units) | orphans)
 
     # ---------------------------------------------------------------- helpers
     def siblings(self, parent: str | None) -> list[str]:
@@ -231,6 +241,17 @@ class Brain:
         from .ledger import tree_hash
 
         return tree_hash(self.hdir, SKIP_IN_STATE)
+
+    def alias(self, uid: str) -> str:
+        """Follow merges: a hidden unit is answered by the unit it was merged into."""
+        seen = set()
+        while uid not in seen:
+            seen.add(uid)
+            nxt = next((c.graph["hidden"][uid] for c in self.cells.values() if uid in c.graph["hidden"]), None)
+            if not nxt:
+                return uid
+            uid = nxt
+        return uid
 
     def standing(self) -> list[dict]:
         p = self.hdir / "standing.yaml"

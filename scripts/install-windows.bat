@@ -1,6 +1,5 @@
 @echo off
-rem Installs Holon for this user and connects it to Claude Desktop.
-rem Double-click this file. It changes nothing outside Python's packages and Claude Desktop's config (backed up first).
+rem Installs Holon for this user, then prints the entry to add to Claude Desktop.
 setlocal
 cd /d "%~dp0.."
 set "PY="
@@ -12,12 +11,15 @@ if not defined PY (
   exit /b 1
 )
 echo Installing Holon with %PY% ...
-%PY% -m pip install --user --quiet -e ".[mcp]"
+%PY% -m pip install --user --quiet --no-warn-script-location -e ".[mcp]"
 if errorlevel 1 (
   echo The install failed. The messages above say why.
   pause
   exit /b 1
 )
-%PY% scripts\setup_claude_desktop.py "%USERPROFILE%\Documents\GitHub\second-brain"
+set "VAULT=%~1"
+if "%VAULT%"=="" set "VAULT=%USERPROFILE%\Documents\GitHub\second-brain"
+%PY% -m holon.cli --vault "%VAULT%" status
+%PY% -m holon.cli --vault "%VAULT%" setup-claude
 echo.
 pause
