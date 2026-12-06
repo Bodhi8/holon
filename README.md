@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Bodhi8/holon/main/assets/holon-banner.jpg" alt="A single cell beside a larger cell made of cells, each holding cells of its own" width="100%">
+  <img src="https://raw.githubusercontent.com/Bodhi8/holon/main/assets/holon-banner.jpg" alt="A graph whose nodes are cells joined by edges; the central cell is opened to show a graph of cells inside it" width="100%">
 </p>
 
 <h1 align="center">
