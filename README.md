@@ -30,7 +30,7 @@ pip install holon-brain            # core
 pip install "holon-brain[mcp]"     # with the MCP server for Claude and other AI assistants
 ```
 
-The package is `holon-brain`; the command and the Python module are both `holon`. Until the first PyPI release, install from source as shown below.
+The package is [`holon-brain` on PyPI](https://pypi.org/project/holon-brain/); the command and the Python module are both `holon`.
 
 ## What 0.2 covers
 
@@ -49,7 +49,7 @@ The package is `holon-brain`; the command and the Python module are both `holon`
 
 ```bash
 git clone https://github.com/Bodhi8/holon && cd holon
-pip install -e ".[mcp]"     # or pip install holon-brain, once released
+pip install -e ".[mcp]"     # or: pip install "holon-brain[mcp]"
 holon --vault examples/harbor-bakery init --plan examples/harbor-bakery/holon-plan.yaml
 holon --vault examples/harbor-bakery ask how long does sourdough proof
 holon --vault examples/harbor-bakery learn --dry-run
@@ -108,6 +108,10 @@ Tools: `holon_ask`, `holon_accept`, `holon_miss`, `holon_learn`, `holon_consolid
 ## Open and Pro
 
 This repository is the open engine, licensed Apache-2.0. Holon Pro (the simulator, hosted sync, team brains) is separate.
+
+## See it learn
+
+A [live demo on vector1.ai](https://vector1.ai/demos/holon/) replays 90 days of a made-up bicycle maker's notes through two copies of the same brain, one that learns every seven days and one that never does.
 
 ## Contributing and citing
 
