@@ -30,7 +30,7 @@ pip install holon-brain            # core
 pip install "holon-brain[mcp]"     # with the MCP server for Claude and other AI assistants
 ```
 
-The package is `holon-brain`; the command and the Python module are both `holon`.
+The package is `holon-brain`; the command and the Python module are both `holon`. Until the first PyPI release, install from source as shown below.
 
 ## What 0.2 covers
 
