@@ -1,18 +1,55 @@
-# Holon
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Bodhi8/holon/main/assets/holon-banner.jpg" alt="A single cell beside a larger cell made of cells, each holding cells of its own" width="100%">
+</p>
 
-[![tests](https://github.com/Bodhi8/holon/actions/workflows/tests.yml/badge.svg)](https://github.com/Bodhi8/holon/actions/workflows/tests.yml)
+<h1 align="center">
+  <img src="https://raw.githubusercontent.com/Bodhi8/holon/main/assets/holon-logo.png" alt="" width="72"><br>
+  Holon
+</h1>
 
-**A Multidimensional Cognitive System.**
+<p align="center"><strong>A Multidimensional Cognitive System</strong></p>
 
-Holon turns a folder of Markdown notes (an Obsidian vault works as is) into a second brain made of cells. Each cell holds its own notes, its own graph of memory units, its own agent instructions and its own rules for reorganizing. A question wakes only the cells it reaches. The brain then learns: it reorganizes its structure and tunes its own learning rules, and it keeps a change only when a test, sealed in a hash-chained log before the change, shows the change helped.
+<p align="center">
+  <a href="https://github.com/Bodhi8/holon/actions/workflows/tests.yml"><img src="https://github.com/Bodhi8/holon/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/version-0.2.0-blue.svg" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/python-3.10+-green.svg" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey.svg" alt="Apache 2.0 license">
+  <img src="https://img.shields.io/badge/MCP-server-8a63d2.svg" alt="MCP server">
+</p>
+
+<p align="center"><em>A holon, in Arthur Koestler's term, is something that is at once a whole and a part.</em></p>
+
+Holon turns a folder of Markdown notes (an Obsidian vault works as is) into a second brain made of cells. Each cell holds its own notes, its own graph of memory units, its own agent instructions and its own rules for reorganizing, and a cell can hold cells of its own. A question wakes only the cells it reaches. The brain then learns: it reorganizes its structure and tunes its own learning rules, and it keeps a change only when a test, sealed in a hash-chained log before the change, shows the change helped.
 
 Holon never rewrites your notes. Everything it learns lives in a `.holon` folder next to them, the way Obsidian keeps its settings in `.obsidian`.
+
+## Install
+
+```bash
+pip install holon-brain            # core
+pip install "holon-brain[mcp]"     # with the MCP server for Claude and other AI assistants
+```
+
+The package is `holon-brain`; the command and the Python module are both `holon`.
+
+## What 0.2 covers
+
+| Area | Capability |
+|---|---|
+| Cells | membrane, notes, inner graph of memory units, agent instructions, mechanics and a score log per cell; child cells to any depth; a catch-all cell for unclaimed notes |
+| Waking | membrane and index seeding, spreading activation thinned by each cell's edge weight, per-cell thresholds, a wake budget |
+| Answers | per-cell search, merged results with a citation for every unit, your own notes flagged as yours |
+| Learning | strengthen, decay, merge, migrate, divide and refresh the structure; tune the learning rules; `learn` runs rounds until nothing improves |
+| The test | your standing questions (`accept`, `miss`), a self-quiz written from the notes, and a guard that refuses any change that makes a passing question fail |
+| Audit | every change sealed before it is tried, in a hash-chained log per cell; `verify` checks every chain |
+| Use | command line, MCP server, any folder of Markdown or an Obsidian vault, local or in a cloud session |
+| Quality | tests on Linux, Windows and macOS; a made-up example vault with known answers |
 
 ## Try it in a minute
 
 ```bash
 git clone https://github.com/Bodhi8/holon && cd holon
-pip install -e ".[mcp]"
+pip install -e ".[mcp]"     # or pip install holon-brain, once released
 holon --vault examples/harbor-bakery init --plan examples/harbor-bakery/holon-plan.yaml
 holon --vault examples/harbor-bakery ask how long does sourdough proof
 holon --vault examples/harbor-bakery learn --dry-run
@@ -71,6 +108,10 @@ Tools: `holon_ask`, `holon_accept`, `holon_miss`, `holon_learn`, `holon_consolid
 ## Open and Pro
 
 This repository is the open engine, licensed Apache-2.0. Holon Pro (the simulator, hosted sync, team brains) is separate.
+
+## Contributing and citing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md). If you use Holon in research, cite it with [CITATION.cff](CITATION.cff).
 
 ## Tests
 
